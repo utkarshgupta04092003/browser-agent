@@ -14,12 +14,7 @@
     <div id="command">
       <span class="logo pywebview-drag-region" title="Drag to move" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 28 28"><rect width="28" height="28" rx="8" fill="#d4f47a"/><path d="M7 14h10M13 9l5 5-5 5" fill="none" stroke="#171b12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <input id="prompt" type="text" placeholder="Ask Browser Agent..." autocomplete="off" spellcheck="false" aria-label="Task">
-      <div id="voice-feedback" hidden>
-        <span id="voice-status" role="status"></span>
-        <canvas id="voice-waveform" width="300" height="24" aria-hidden="true" hidden></canvas>
-      </div>
       <button id="gear" class="icon" type="button" title="Settings" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/></svg></button>
-      <button id="mic" class="mic" type="button" title="Speak" aria-label="Speak"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
     </div>
     <div id="sheet" tabindex="0" role="region" aria-label="Task progress and results" hidden>
       <ol id="steps" aria-live="polite"></ol>
@@ -102,33 +97,9 @@
     </div>
 
     <div class="step" data-step="prefs" hidden>
-      <h1>Shortcut and voice</h1>
+      <h1>Shortcut</h1>
       <div class="card form">
         <label>Shortcut<input id="shortcut" type="text" readonly placeholder="Click and press a shortcut" aria-describedby="shortcut-hint"><small id="shortcut-hint">Click the field and press a key combination. Press Esc to cancel.</small></label>
-        <div class="row">
-          <button id="reset-microphone" class="btn" type="button">Reset microphone permission</button>
-          <button id="microphone-settings" class="btn" type="button">Windows microphone settings</button>
-          <span id="microphone-status" class="status" aria-live="polite"></span>
-        </div>
-        <label>Speech-to-text provider<select id="stt-provider">
-          <option value="auto">Automatic (follow AI provider)</option>
-          <option value="windows">Windows Speech (local)</option>
-          <option value="openai">OpenAI</option>
-          <option value="gemini">Gemini</option>
-        </select></label>
-        <label id="stt-key-row" hidden>Speech-to-text API key<input id="stt-key" type="password" autocomplete="off"></label>
-        <label>Voice language<select id="language">
-          <option value="en-US">English (US)</option>
-          <option value="en-GB">English (UK)</option>
-          <option value="en-IN" selected>English (India)</option>
-          <option value="hi-IN">Hindi</option>
-          <option value="es-ES">Spanish</option>
-          <option value="fr-FR">French</option>
-          <option value="de-DE">German</option>
-          <option value="pt-BR">Portuguese (Brazil)</option>
-          <option value="ja-JP">Japanese</option>
-          <option value="zh-CN">Chinese</option>
-        </select></label>
       </div>
     </div>
 

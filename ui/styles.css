@@ -87,28 +87,6 @@ body.view-bar #command input, body.view-bar #command button { -webkit-app-region
 
 #prompt::placeholder { color: var(--text-3); opacity: 1; }
 
-#voice-feedback {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  gap: 12px;
-  color: var(--text-2);
-  font-size: 13px;
-}
-
-#voice-status { white-space: nowrap; }
-#voice-waveform { flex: 1; min-width: 0; height: 24px; max-width: 300px; }
-
-.mic.recording svg { display: none; }
-.mic.recording::after {
-  content: '';
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  background: currentColor;
-}
-
 .icon {
   flex: none;
   width: 30px;
@@ -128,35 +106,6 @@ body.view-bar #command input, body.view-bar #command button { -webkit-app-region
 
 body.view-bar #gear { width: 0; opacity: 0; overflow: hidden; margin: 0; }
 body.view-bar #bar:hover #gear, body.view-bar #bar:focus-within #gear { width: 30px; opacity: 1; }
-
-.mic {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--fill);
-  color: var(--text);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: background var(--quick), color var(--quick), opacity var(--quick);
-}
-
-.mic:hover { background: var(--fill-hover); }
-
-.mic.recording {
-  background: var(--stop);
-  color: var(--on-light);
-  animation: ring 1.6s infinite;
-}
-
-.mic.busy {
-  opacity: .6;
-  pointer-events: none;
-  animation: breathe 1.6s infinite;
-}
 
 #sheet {
   max-height: 320px;
@@ -523,11 +472,6 @@ body.view-settings .sub { margin-bottom: 16px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(16px); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes breathe { 50% { opacity: .4; } }
-@keyframes ring {
-  from { box-shadow: 0 0 0 0 #ff8d8599; }
-  to { box-shadow: 0 0 0 10px transparent; }
-}
-
 @media (max-width: 560px) {
   .wizard { padding: 24px 16px; }
   h1 { font-size: 26px; }

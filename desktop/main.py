@@ -151,43 +151,6 @@ class Api:
             window.destroy()
         show_bar()
 
-    def reset_microphone_permission(self):
-        from System import Action
-        from System.Threading.Tasks import Task
-        from Microsoft.Web.WebView2.Core import CoreWebView2PermissionKind, CoreWebView2PermissionState
-
-        completed = threading.Event()
-        errors = []
-
-        def reset():
-            try:
-                profile = bar.native.webview.CoreWebView2.Profile
-                task = profile.SetPermissionStateAsync(
-                    CoreWebView2PermissionKind.Microphone, BASE_URL, CoreWebView2PermissionState.Default
-                )
-
-                def finish(result):
-                    if result.IsFaulted:
-                        errors.append(str(result.Exception))
-                    elif result.IsCanceled:
-                        errors.append("Permission reset was cancelled.")
-                    completed.set()
-
-                task.ContinueWith(Action[Task](finish))
-            except Exception as error:
-                errors.append(str(error))
-                completed.set()
-
-        bar.native.BeginInvoke(Action(reset))
-        if not completed.wait(10):
-            raise RuntimeError("Microphone permission reset timed out.")
-        if errors:
-            raise RuntimeError(errors[0])
-        return True
-
-    def open_microphone_settings(self):
-        os.startfile("ms-settings:privacy-microphone")
-
     def open_settings(self):
         open_page("settings")
 

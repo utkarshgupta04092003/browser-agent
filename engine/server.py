@@ -12,17 +12,16 @@ if sys.stdout is None or sys.stderr is None:
     sys.stdout = sys.stderr = open(os.devnull, "w")
 
 import uvicorn
-from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import runner
 from .browsers import detect
-from .config import PROVIDERS, SETTINGS_PATH, STT_PROVIDERS, VERSION, delete_key, load_settings, public_settings, save_settings, set_key
+from .config import PROVIDERS, SETTINGS_PATH, VERSION, delete_key, load_settings, public_settings, save_settings, set_key
 from .config import SETTINGS_PATH
 from .providers import list_models, logger as provider_test_logger, test_provider
-from .voice import transcribe
 
 UI_DIR = Path(sys._MEIPASS) / "ui" if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent / "ui"
 EXTENSION_ORIGIN = r"chrome-extension://dllmopmkballhdpnoblgigffjgbhehma"
@@ -75,8 +74,6 @@ def get_settings():
 
 @app.put("/api/settings")
 def put_settings(partial: dict = Body(...)):
-    if "stt_provider" in partial and partial["stt_provider"] not in STT_PROVIDERS:
-        raise HTTPException(400, "Select a valid speech-to-text provider.")
     if "model" in partial and (not isinstance(partial["model"], str) or not partial["model"].strip()):
         raise HTTPException(400, "Select a model before saving.")
     provider = partial.get("provider")
@@ -196,14 +193,6 @@ async def approve_task(task_id: str, body: dict = Body(...)):
     if not pending:
         raise HTTPException(409, "No approval is pending")
     return {"ok": True}
-
-
-@app.post("/api/voice/transcribe")
-async def transcribe_audio(audio: UploadFile = File(...)):
-    try:
-        return {"text": await transcribe(await audio.read(), load_settings())}
-    except Exception as e:
-        raise HTTPException(500, str(e)) from None
 
 
 app.mount("/", StaticFiles(directory=UI_DIR, html=True, check_dir=False), name="ui")

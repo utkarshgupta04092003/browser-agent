@@ -3,4 +3,3 @@ fastapi
 uvicorn
 keyring
 httpx
-python-multipart

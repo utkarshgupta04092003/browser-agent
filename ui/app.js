@@ -5,7 +5,6 @@ const CARD_BUTTONS = ['#deny', '#allow', '#retry', '#dismiss'];
 
 let settings = null;
 let taskId = null, es = null, running = false, lastTask = '', approvalsUnsupported = false, bootFailed = false;
-let rec = null, micStarting = false, transcribing = false;
 
 function $(sel) {
   return document.querySelector(sel);
@@ -171,143 +170,6 @@ async function approve(approved) {
   }
 }
 
-function showVoiceState(state = '') {
-  const recording = state === 'Listening';
-  const mic = $('#mic');
-  show('#prompt', !state);
-  show('#voice-feedback', !!state);
-  show('#voice-waveform', recording);
-  $('#voice-status').textContent = state;
-  mic.classList.toggle('recording', recording);
-  mic.classList.toggle('busy', state === 'Transcribing');
-  mic.disabled = state === 'Transcribing';
-  mic.title = recording ? 'Stop recording' : 'Speak';
-  mic.setAttribute('aria-label', mic.title);
-}
-
-function drawWaveform(recording, analyser) {
-  const canvas = $('#voice-waveform');
-  const painter = canvas.getContext('2d');
-  if (!painter) return;
-  const samples = new Uint8Array(analyser.fftSize);
-  const bars = 30;
-  const step = canvas.width / bars;
-  const samplesPerBar = Math.floor(samples.length / bars);
-  painter.fillStyle = getComputedStyle(canvas).getPropertyValue('--ice').trim();
-  function draw() {
-    analyser.getByteTimeDomainData(samples);
-    painter.clearRect(0, 0, canvas.width, canvas.height);
-    for (let bar = 0; bar < bars; bar++) {
-      let peak = 0;
-      for (let i = bar * samplesPerBar; i < (bar + 1) * samplesPerBar; i++) {
-        peak = Math.max(peak, Math.abs(samples[i] - 128));
-      }
-      const height = Math.min(canvas.height, 2 + peak * 0.6);
-      painter.fillRect(bar * step, (canvas.height - height) / 2, Math.max(1, step - 4), height);
-    }
-    recording.frame = requestAnimationFrame(draw);
-  }
-  draw();
-}
-
-async function startRecording() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  let ctx;
-  try {
-    ctx = new AudioContext();
-    const source = ctx.createMediaStreamSource(stream);
-    const analyser = ctx.createAnalyser();
-    const node = ctx.createScriptProcessor(4096, 1, 1);
-    const chunks = [];
-    node.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
-    source.connect(analyser);
-    source.connect(node);
-    node.connect(ctx.destination);
-    rec = { stream, ctx, chunks };
-    showVoiceState('Listening');
-    drawWaveform(rec, analyser);
-  } catch (error) {
-    if (rec) cancelAnimationFrame(rec.frame);
-    rec = null;
-    stream.getTracks().forEach(track => track.stop());
-    ctx?.close().catch(() => {});
-    showVoiceState();
-    throw error;
-  }
-}
-
-function stopRecording(cancel = false) {
-  const { stream, ctx, chunks, frame } = rec;
-  rec = null;
-  cancelAnimationFrame(frame);
-  stream.getTracks().forEach(track => track.stop());
-  ctx.close().catch(() => {});
-  if (!cancel) return wav(chunks, ctx.sampleRate);
-}
-
-function wav(chunks, rate) {
-  const length = chunks.reduce((n, c) => n + c.length, 0);
-  const view = new DataView(new ArrayBuffer(44 + length * 2));
-  const text = (offset, s) => [...s].forEach((ch, i) => view.setUint8(offset + i, ch.charCodeAt(0)));
-  text(0, 'RIFF');
-  view.setUint32(4, 36 + length * 2, true);
-  text(8, 'WAVE');
-  text(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true);
-  view.setUint32(28, rate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  text(36, 'data');
-  view.setUint32(40, length * 2, true);
-  let offset = 44;
-  for (const chunk of chunks) {
-    for (const s of chunk) {
-      view.setInt16(offset, Math.max(-1, Math.min(1, s)) * 0x7fff, true);
-      offset += 2;
-    }
-  }
-  return new Blob([view], { type: 'audio/wav' });
-}
-
-async function transcribe(blob) {
-  transcribing = true;
-  showVoiceState('Transcribing');
-  try {
-    const body = new FormData();
-    body.append('audio', blob, 'voice.wav');
-    const res = await api('/api/voice/transcribe', { method: 'POST', body });
-    const text = (res?.text || '').trim();
-    if (!text) throw new Error('No speech was recognized. Try speaking again.');
-    $('#prompt').value = text;
-    if (!running) run(text);
-  } catch (err) {
-    showCard('error', 'Microphone problem', err.message, ['#dismiss']);
-  } finally {
-    transcribing = false;
-    showVoiceState();
-  }
-}
-
-on('#mic', 'click', async () => {
-  if (micStarting || transcribing) return;
-  if (rec) return transcribe(stopRecording());
-  if (running) return;
-  micStarting = true;
-  try {
-    if (!navigator.mediaDevices) throw new Error('Microphone is not available here.');
-    await startRecording();
-  } catch (err) {
-    const framed = window.parent !== window;
-    if (framed) window.parent.postMessage({ type: 'browser-agent:mic-denied' }, '*');
-    showCard('error', 'Microphone problem', framed ? 'A tab opened to allow the microphone. Try the mic again afterwards.' : err.message, ['#dismiss']);
-  } finally {
-    micStarting = false;
-  }
-});
-
 on('#prompt', 'keydown', e => {
   const text = e.target.value.trim();
   if (e.key === 'Enter' && !e.isComposing && text && !running) run(text);
@@ -315,11 +177,7 @@ on('#prompt', 'keydown', e => {
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || $('#task').hidden) return;
-  if (rec) {
-    stopRecording(true);
-    showVoiceState();
-    $('#prompt').focus({ preventScroll: true });
-  } else if (running) stop();
+  if (running) stop();
   else if (!$('#sheet').hidden) reset();
   else bridge('hide');
 });

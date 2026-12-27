@@ -14,7 +14,7 @@ const Setup = (() => {
   const modelName = () => ($('#model').value === MANUAL_MODEL ? $('#manual-model').value : $('#model').value).trim();
   const conn = () => ({ provider: $('#provider').value, model: modelName(), base_url: baseUrl() });
   const put = async body => settings = await api('/api/settings', { method: 'PUT', body });
-  const prefsBody = () => ({ shortcut: $('#shortcut').dataset.shortcut || 'ctrl+shift+space', language: $('#language').value, stt_provider: $('#stt-provider').value });
+  const prefsBody = () => ({ shortcut: $('#shortcut').dataset.shortcut || 'ctrl+shift+space' });
   const profilesOf = b => ['chrome', 'brave', 'edge'].includes(b?.id) ? b.profiles || [] : [];
 
   function status(sel, text = '', cls = '') {
@@ -249,10 +249,7 @@ const Setup = (() => {
     model: async () => { await saveKey(); await put(conn()); },
     browser: () => put(browserBody()),
     mode: () => put({ headless: $('#headless').checked }),
-    prefs: async () => {
-      await saveSttKey();
-      await put(prefsBody());
-    },
+    prefs: () => put(prefsBody()),
   };
 
   function selectWay(k) {
@@ -298,27 +295,9 @@ const Setup = (() => {
     if (await run(saves[s] || (() => {}))) show(step + 1);
   }
 
-  function updateSttKey() {
-    const providerId = $('#stt-provider').value;
-    $('#stt-key').value = '';
-    $('#stt-key-row').hidden = !['openai', 'gemini'].includes(providerId) || !!settings.keys?.[providerId];
-  }
-
-  async function saveSttKey() {
-    const providerId = $('#stt-provider').value;
-    if (!['openai', 'gemini'].includes(providerId)) return;
-    const key = $('#stt-key').value.trim();
-    if (settings.keys?.[providerId]) return;
-    if (!key) throw new Error('Enter an API key for the speech-to-text provider.');
-    await api(`/api/keys/${providerId}`, { method: 'PUT', body: { key } });
-    settings.keys = { ...settings.keys, [providerId]: true };
-    updateSttKey();
-  }
-
   async function saveAll() {
     const saved = await run(async () => {
       await saveKey();
-      await saveSttKey();
       await put({
         ...conn(),
         ...browserBody(),
@@ -372,37 +351,7 @@ const Setup = (() => {
 
   function bind() {
     document.querySelectorAll('.way').forEach(b => b.onclick = () => { selectWay(b.dataset.kind); show(1); });
-    $('#reset-microphone').onclick = async () => {
-      const button = $('#reset-microphone');
-      button.disabled = true;
-      status('#microphone-status', 'Resetting permission...');
-      try {
-        if (IN_PANEL) {
-          window.parent.postMessage({ type: 'browser-agent:mic-settings' }, '*');
-          status('#microphone-status', 'Use the microphone tab to update access.');
-        } else if (window.pywebview?.api?.reset_microphone_permission) {
-          await window.pywebview.api.reset_microphone_permission();
-          status('#microphone-status', 'Permission reset. Try the microphone again.');
-        } else {
-          throw new Error('Desktop connection is not ready.');
-        }
-      } catch (error) {
-        status('#microphone-status', error.message || 'Could not reset microphone permission.', 'err');
-      } finally {
-        button.disabled = false;
-      }
-    };
-    $('#microphone-settings').hidden = IN_PANEL;
-    $('#microphone-settings').onclick = async () => {
-      try {
-        if (!window.pywebview?.api?.open_microphone_settings) throw new Error('Desktop connection is not ready.');
-        await window.pywebview.api.open_microphone_settings();
-      } catch (error) {
-        status('#microphone-status', error.message, 'err');
-      }
-    };
     $('#shortcut').onkeydown = captureShortcut;
-    $('#stt-provider').onchange = updateSttKey;
     $('#provider').onchange = onProviderChange;
     $('#base-url').oninput = () => { connChanged(); clearTimeout(debounce); debounce = setTimeout(loadModels, 400); };
     $('#key').oninput = $('#manual-model').oninput = connChanged;
@@ -442,13 +391,6 @@ const Setup = (() => {
     $('#headless').checked = !!settings.headless;
     displayShortcut(settings.shortcut || 'ctrl+shift+space');
     $('#shortcut').closest('label').hidden = IN_PANEL;
-    $('#stt-provider').value = settings.stt_provider || 'auto';
-    updateSttKey();
-    const language = $('#language');
-    if (settings.language) {
-      if (![...language.options].some(o => o.value === settings.language)) language.append(option(settings.language));
-      language.value = settings.language;
-    }
     if (mode !== 'settings') {
       const current = providers.find(p => p.id === settings.provider);
       if (current) selectWay(kind(current));

@@ -15,9 +15,7 @@ async function check() {
 
 window.addEventListener("message", (event) => {
   if (event.origin !== BASE || event.source !== app.contentWindow) return;
-  if (["browser-agent:mic-denied", "browser-agent:mic-settings"].includes(event.data?.type)) {
-    chrome.tabs.create({ url: chrome.runtime.getURL("mic.html") });
-  } else if (event.data?.type === "browser-agent:start" && event.ports[0]) {
+  if (event.data?.type === "browser-agent:start" && event.ports[0]) {
     startTask(event.data.task, event.ports[0]);
   }
 });

@@ -19,10 +19,7 @@ PROVIDERS = {
     "custom": {"label": "Custom OpenAI-compatible", "needs_key": True, "needs_base_url": True, "local": False, "default_base_url": "", "default_model": ""},
 }
 
-STT_PROVIDERS = ("auto", "windows", "openai", "gemini")
-
 DEFAULTS = {
-    "stt_provider": "auto",
     "provider": "gemini",
     "model": "gemini-3.5-flash",
     "base_url": "",
@@ -30,7 +27,6 @@ DEFAULTS = {
     "profile": "",
     "headless": False,
     "shortcut": "ctrl+shift+space",
-    "language": "en-IN",
     "setup_done": False,
 }
 
