@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Browser Agent</title>
+  <link rel="stylesheet" href="card.css">
+  <style>
+    html, body {
+      overflow: hidden;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+    #task-target {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      color: #d3e3fa;
+      font-size: 13px;
+    }
+    #task-target[hidden] { display: none; }
+    #app:not([hidden]) {
+      border: 0;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: block;
+    }
+    #offline:not([hidden]) {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <label id="task-target" hidden><input id="use-current-tab" type="checkbox" checked> Use current tab</label>
+  <iframe id="app" hidden allow="microphone; clipboard-write"></iframe>
+  <div id="offline" hidden>
+    <div class="card">
+      <h1>Start the Browser Agent desktop app</h1>
+      <p>The local engine at 127.0.0.1:8765 is not reachable.</p>
+      <button id="retry">Retry</button>
+    </div>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

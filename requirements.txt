@@ -1,0 +1,6 @@
+browser-use==1.0.6
+fastapi
+uvicorn
+keyring
+httpx
+python-multipart

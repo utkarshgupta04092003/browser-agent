@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Browser Agent",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApfAg2BfgEPoGRuFeGnT1B4q7OPhp26FovKLrFm2Y60EL4WpSrZSzTJ+1sCgMDimiZFm0+tsPKI6J6o+fs40TJKJ9VWs0abR9ILIxS2RcU/KL5K81ms99iuMhhNfAvXu5kWf3E5GGq9g2PnQvpCpLmjFBsnobLuTDRjYFLHnZtZdr/TpXFJGPxMWFzvxXrrg6WY2uca3nmLbcodr63GPqZYokN/4kkJPaZAXlTwoO1e0Ra96WIBiTBIzwcycVM1ZwzDLdo7k5B9x+O3TtvLLuQSHEk1YrYKcHqeBMfLCPFNQjeyhwSrajCJurvpzb/VJA3o0mMRCBS8t3nkv1cppXiwIDAQAB",
+  "description": "Side panel for the local Browser Agent desktop app.",
+  "permissions": ["sidePanel", "debugger"],
+  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Browser Agent",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
