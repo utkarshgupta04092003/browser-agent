@@ -1,7 +1,10 @@
 const PARAMS = new URLSearchParams(location.search);
 const VIEW = (v => ['bar', 'panel', 'setup', 'settings'].includes(v) ? v : 'panel')(PARAMS.get('view'));
 const IN_PANEL = VIEW === 'panel' || PARAMS.get('from') === 'panel';
+const EMBEDDED = IN_PANEL && window.parent !== window;
+const EXTENSION_ORIGIN = 'chrome-extension://dllmopmkballhdpnoblgigffjgbhehma';
 const CARD_BUTTONS = ['#deny', '#allow', '#retry', '#dismiss'];
+const themeChannel = new BroadcastChannel('browser-agent-theme');
 
 let settings = null;
 let taskId = null, es = null, running = false, lastTask = '', approvalsUnsupported = false, bootFailed = false;
@@ -33,6 +36,11 @@ function bridge(name, ...args) {
 
 const show = (sel, visible = true) => { $(sel).hidden = !visible; };
 const on = (sel, type, fn) => $(sel).addEventListener(type, fn);
+const applyTheme = theme => {
+  document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+  sendPanelLayout();
+};
+themeChannel.onmessage = event => applyTheme(event.data);
 const clearCurrent = () => $('#steps .current')?.classList.remove('current');
 const errorText = t => String(t ?? '').trim() || 'Something went wrong';
 
@@ -44,7 +52,11 @@ function openSheet() {
 function showCard(kind, title, text, ids) {
   $('#card').dataset.kind = kind;
   $('#card-title').textContent = title;
-  $('#card-text').textContent = kind === 'error' ? errorText(text) : text;
+  const content = $('#card-text');
+  const formatted = kind === 'result' && typeof renderMarkdown === 'function';
+  content.classList.toggle('markdown-output', formatted);
+  if (formatted) renderMarkdown(content, text);
+  else content.textContent = kind === 'error' ? errorText(text) : text;
   for (const id of CARD_BUTTONS) show(id, ids.includes(id));
   show('#card');
   openSheet();
@@ -57,6 +69,11 @@ function showTask() {
   show('#task');
   show('#bar');
   show('#needs-setup', false);
+  if (EMBEDDED) {
+    document.body.classList.add('embedded-composer');
+    show('#send-prompt');
+    sendPanelLayout();
+  }
   $('#prompt').focus({ preventScroll: true });
 }
 
@@ -68,6 +85,14 @@ function reset() {
   $('#bar').classList.remove('expanded');
   $('#prompt').focus({ preventScroll: true });
 }
+
+window.addEventListener('message', event => {
+  if (VIEW !== 'panel' || window.parent === window || event.source !== window.parent ||
+      event.origin !== EXTENSION_ORIGIN ||
+      event.data?.type !== 'browser-agent:reset-chat' || running) return;
+  lastTask = '';
+  reset();
+});
 
 const TERMINAL = {
   done: ev => ['result', 'Done', ev.result ?? ev.text ?? '', ['#dismiss']],
@@ -89,6 +114,7 @@ function handleEvent(ev) {
     if (!approvalsUnsupported) showCard('approval', 'Allow this step?', ev.text, ['#allow', '#deny']);
   } else if (TERMINAL[ev.type]) {
     endRun();
+    if (EMBEDDED && ev.type === 'done') return reset();
     if (ev.type === 'done') $('#prompt').value = '';
     showCard(...TERMINAL[ev.type](ev));
   }
@@ -118,10 +144,12 @@ async function run(task) {
   lastTask = task;
   taskId = null;
   running = true;
+  $('#send-prompt').disabled = true;
   try {
     ({ task_id: taskId } = await startBrowserTask(task));
   } catch (err) {
     running = false;
+    $('#send-prompt').disabled = false;
     if (err.status === 409) showCard('error', 'Already working', 'Another task is running. Stop it or wait.', ['#dismiss']);
     else showCard('error', 'Something went wrong', err.message, ['#retry', '#dismiss']);
     return;
@@ -152,6 +180,7 @@ function endRun() {
   running = false;
   show('#running', false);
   $('#prompt').disabled = false;
+  $('#send-prompt').disabled = false;
   clearCurrent();
 }
 
@@ -174,6 +203,15 @@ on('#prompt', 'keydown', e => {
   const text = e.target.value.trim();
   if (e.key === 'Enter' && !e.isComposing && text && !running) run(text);
 });
+on('#send-prompt', 'click', () => {
+  const text = $('#prompt').value.trim();
+  if (text && !running) run(text);
+});
+on('#command', 'mousedown', event => {
+  if (VIEW !== 'bar' || event.button !== 0 || event.target.closest('input, button, a, textarea')) return;
+  event.preventDefault();
+  bridge('drag_bar');
+});
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || $('#task').hidden) return;
@@ -190,7 +228,11 @@ on('#dismiss', 'click', () => {
   reset();
   if (VIEW === 'bar') bridge('hide');
 });
-on('#gear', 'click', () => window.pywebview ? bridge('open_settings') : (location.search = IN_PANEL ? '?view=settings&from=panel' : '?view=settings'));
+on('#gear', 'click', () => {
+  if (IN_PANEL) location.search = '?view=settings&from=panel';
+  else if (window.pywebview) bridge('open_settings');
+  else location.search = '?view=settings';
+});
 on('#open-setup', 'click', () => window.pywebview ? bridge('open_setup') : (location.search = '?view=setup'));
 
 async function recheck() {
@@ -199,6 +241,7 @@ async function recheck() {
   try { s = await api('/api/settings'); } catch { return; }
   if (bootFailed) return location.reload();
   settings = s;
+  applyTheme(settings.theme);
   if (settings.setup_done && !$('#needs-setup').hidden) showTask();
 }
 
@@ -206,8 +249,22 @@ function fitBar() {
   bridge('resize', Math.ceil($('#task').getBoundingClientRect().height));
 }
 
+function sendPanelLayout() {
+  if (!EMBEDDED) return;
+  const compact = document.body.classList.contains('embedded-composer');
+  window.parent.postMessage({
+    type: 'browser-agent:panel-layout',
+    height: compact ? $('#task').getBoundingClientRect().height : null,
+    theme: document.documentElement.dataset.theme,
+  }, EXTENSION_ORIGIN);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   document.body.classList.add(`view-${VIEW}`);
+  if (EMBEDDED) {
+    new ResizeObserver(sendPanelLayout).observe($('#task'));
+    sendPanelLayout();
+  }
   if (VIEW === 'bar') {
     addEventListener('focus', recheck);
     document.addEventListener('visibilitychange', () => document.hidden || recheck());
@@ -222,6 +279,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     show('#bar');
     return showCard('error', "Can't reach Browser Agent", 'Start the engine, then try again.', ['#retry']);
   }
+  applyTheme(settings.theme);
   if (VIEW === 'setup' || VIEW === 'settings') return Setup.start(VIEW);
   if (settings.setup_done) return showTask();
   if (VIEW === 'panel') return Setup.start('setup', showTask);

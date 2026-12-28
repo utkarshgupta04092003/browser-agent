@@ -1,7 +1,6 @@
 import json
 import os
 import re
-import subprocess
 import winreg
 from pathlib import Path
 
@@ -136,19 +135,6 @@ def detect(refresh=False):
     return _cache
 
 
-def open_chrome_window(settings, url):
-    chrome = next((browser for browser in detect() if browser["id"] == "chrome"), None)
-    if chrome is None:
-        raise RuntimeError("Google Chrome is unavailable. Choose an installed browser in settings.")
-    args = [chrome["path"], "--new-window"]
-    profile = settings.get("profile")
-    if profile:
-        if profile not in {item["id"] for item in _profiles("chrome")}:
-            raise ValueError("The selected Chrome profile was not found.")
-        args.append(f"--profile-directory={profile}")
-    subprocess.Popen([*args, url])
-
-
 def make_browser(settings, profile_copy_dir=None):
     headless = bool(settings.get("headless"))
     supported = [b for b in detect() if b["supported"]]
@@ -160,9 +146,7 @@ def make_browser(settings, profile_copy_dir=None):
         raise RuntimeError("The selected browser is unavailable. Choose an installed browser in settings.")
     chosen = chosen or supported[0]
     profile = settings.get("profile")
-    if profile and chosen["id"] == "chrome":
-        return Browser("chrome", profile=profile, headless=headless), None
-    if profile and chosen["id"] in ("brave", "edge"):
+    if profile and chosen["id"] in ("chrome", "brave", "edge"):
         if profile_copy_dir is None:
             raise ValueError("A temporary profile directory is required.")
         root = _user_data_dir(chosen["id"])
@@ -172,7 +156,13 @@ def make_browser(settings, profile_copy_dir=None):
         try:
             copy_profile(root, profile, destination)
         except RuntimeError as error:
-            raise RuntimeError(f"Close {chosen['name']} completely and try again. The profile cookies are locked.") from error
+            if "cookies" not in str(error).lower():
+                raise
+            name = chosen["name"]
+            raise RuntimeError(
+                f"{name} is open, so its profile cookies are locked. Close {name} completely and try again, "
+                "or choose Fresh session in settings."
+            ) from error
         if profile != "Default":
             (destination / profile).rename(destination / "Default")
         return Browser("chromium", executable_path=chosen["path"],

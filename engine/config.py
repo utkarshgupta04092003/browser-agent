@@ -20,6 +20,7 @@ PROVIDERS = {
 }
 
 DEFAULTS = {
+    "theme": "dark",
     "provider": "gemini",
     "model": "gemini-3.5-flash",
     "base_url": "",

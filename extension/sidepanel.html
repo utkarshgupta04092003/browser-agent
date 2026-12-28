@@ -2,50 +2,84 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Browser Agent</title>
   <link rel="stylesheet" href="card.css">
-  <style>
-    html, body {
-      overflow: hidden;
-    }
-    body {
-      display: flex;
-      flex-direction: column;
-    }
-    #task-target {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      color: #d3e3fa;
-      font-size: 13px;
-    }
-    #task-target[hidden] { display: none; }
-    #app:not([hidden]) {
-      border: 0;
-      width: 100%;
-      flex: 1;
-      min-height: 0;
-      display: block;
-    }
-    #offline:not([hidden]) {
-      height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-  </style>
+  <link rel="stylesheet" href="markdown.css">
 </head>
 <body>
-  <label id="task-target" hidden><input id="use-current-tab" type="checkbox" checked> Use current tab</label>
-  <iframe id="app" hidden allow="clipboard-write"></iframe>
+  <header class="panel-header" aria-label="Chat controls">
+    <span class="panel-name">Browser Agent</span>
+    <details id="chat-history">
+      <summary title="Chat history">History</summary>
+      <div id="chat-list" aria-label="Saved conversations"><p>Loading chats…</p></div>
+    </details>
+    <button id="new-chat" type="button" title="New chat" aria-label="New chat">+</button>
+    <button id="open-settings" type="button">Settings</button>
+  </header>
+  <section id="chats" aria-label="Conversation">
+    <section id="empty-chat" aria-label="Getting started">
+      <h1>Work with this page</h1>
+      <p>Ask a question, pull out details, or guide the agent through a task.</p>
+      <div class="suggestions">
+        <button type="button" data-suggestion="Summarize the current page in three short bullets.">Summarize page</button>
+        <button type="button" data-suggestion="Extract the key facts and cite where they appear on the current page.">Extract key facts</button>
+      </div>
+    </section>
+    <div id="chat-transcript" role="log" aria-label="Conversation"></div>
+    <p id="chat-status" role="status" hidden></p>
+    <div id="activity" hidden>
+      <details id="task-progress" hidden>
+        <summary id="activity-summary">Browser activity</summary>
+        <ol id="task-steps"></ol>
+      </details>
+      <p id="task-status" role="status" hidden></p>
+      <div class="task-actions">
+        <button id="deny-action" type="button" hidden>Deny</button>
+        <button id="allow-action" type="button" hidden>Allow</button>
+        <button id="retry-task" type="button" hidden>Try again</button>
+      </div>
+    </div>
+  </section>
+  <form id="composer" aria-label="Send a message">
+    <textarea id="message" rows="1" placeholder="Message Browser Agent…" aria-label="Message Browser Agent"></textarea>
+    <div class="composer-controls">
+      <span id="task-target">Current tab</span>
+      <button id="edit-message" type="button" title="Reuse your last message as a new draft" hidden>Reuse last</button>
+      <button id="send-message" type="submit" disabled>Send</button>
+      <button id="stop-task" type="button" hidden>Stop</button>
+    </div>
+    <details id="composer-options">
+      <summary><span id="options-label">Options</span><span id="model-context"></span></summary>
+      <div class="composer-options">
+        <label class="reference-option">Compare with another tab
+          <select id="reference-tab"><option value="">No reference tab</option></select>
+        </label>
+        <div class="attachment-option">
+          <input id="attachment" type="file" accept=".txt,.md,.csv,.json,text/plain,text/csv,application/json" class="visually-hidden" tabindex="-1" aria-label="Attach a text file">
+          <button id="choose-attachment" type="button">Attach text file</button>
+          <span id="attachment-name" hidden></span>
+          <button id="remove-attachment" type="button" aria-label="Remove attachment" hidden>Remove</button>
+        </div>
+        <label class="inline-option"><input id="private-message" type="checkbox"> Skip saving this turn in history</label>
+        <p>Page text and attached files can be sent to your AI provider.</p>
+      </div>
+    </details>
+  </form>
+  <section id="settings-panel" aria-label="Settings" hidden>
+    <div class="panel-header"><span class="panel-name">Settings</span><button id="close-settings" type="button">Back to chat</button></div>
+    <iframe id="app" title="Browser Agent settings" allow="clipboard-write"></iframe>
+  </section>
+  <p id="connecting" role="status">Connecting to Browser Agent…</p>
   <div id="offline" hidden>
     <div class="card">
       <h1>Start the Browser Agent desktop app</h1>
-      <p>The local engine at 127.0.0.1:8765 is not reachable.</p>
+      <p>Keep the desktop app open while you use the extension.</p>
       <button id="retry">Retry</button>
     </div>
   </div>
+  <script src="page-tools.js"></script>
+  <script src="markdown.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

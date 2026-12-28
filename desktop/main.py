@@ -8,6 +8,7 @@ import threading
 import time
 import urllib.request
 import winreg
+from contextlib import suppress
 
 import keyboard
 import pystray
@@ -20,6 +21,7 @@ DEFAULT_SHORTCUT = "ctrl+shift+space"
 BAR_WIDTH = 640
 BAR_MIN_HEIGHT = 40
 BAR_MAX_HEIGHT = 600
+BAR_CORNER_RADIUS = 8
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "BrowserAgent"
 
@@ -65,27 +67,71 @@ def screen_under_cursor():
 
 def set_bar_bounds(center):
     user32 = ctypes.windll.user32
-    hwnd = bar.native.Handle.ToInt32()
+    hwnd = bar.native.Handle.ToInt64()
+    user32.GetDpiForWindow.argtypes = (ctypes.wintypes.HWND,)
+    user32.GetDpiForWindow.restype = ctypes.wintypes.UINT
     scale = user32.GetDpiForWindow(hwnd) / 96
     width, height = round(BAR_WIDTH * scale), round(bar_height * scale)
     screen = screen_under_cursor()
     flags = 0x0014 if center else 0x0016
-    user32.SetWindowPos(hwnd, None, screen.x + (screen.width - width) // 2, screen.y + screen.height // 8, width, height, flags)
-    gdi32 = ctypes.windll.gdi32
-    gdi32.CreateRoundRectRgn.restype = ctypes.wintypes.HRGN
-    user32.SetWindowRgn.argtypes = (ctypes.wintypes.HWND, ctypes.wintypes.HRGN, ctypes.wintypes.BOOL)
-    gdi32.DeleteObject.argtypes = (ctypes.wintypes.HGDIOBJ,)
-    diameter = round(44 * scale)
-    region = gdi32.CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter)
-    if region and not user32.SetWindowRgn(hwnd, region, True):
+    set_window_pos = user32["SetWindowPos"]
+    set_window_pos.argtypes = (ctypes.wintypes.HWND, ctypes.wintypes.HWND, *(ctypes.c_int,) * 4, ctypes.wintypes.UINT)
+    set_window_pos(hwnd, None, screen.x + (screen.width - width) // 2, screen.y + screen.height // 8, width, height, flags)
+    preference = ctypes.c_int(1)
+    with suppress(Exception):
+        dwm = ctypes.windll.dwmapi.DwmSetWindowAttribute
+        dwm.argtypes = (ctypes.wintypes.HWND, ctypes.wintypes.DWORD, ctypes.c_void_p, ctypes.wintypes.DWORD)
+        dwm.restype = ctypes.c_long
+        dwm(hwnd, 33, ctypes.byref(preference), ctypes.sizeof(preference))
+    clip_bar_window(hwnd, max(2, 2 * round(BAR_CORNER_RADIUS * scale)))
+
+
+def clip_bar_window(hwnd, corner_diameter):
+    user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
+    rect = ctypes.wintypes.RECT()
+    user32.GetWindowRect.argtypes = (ctypes.wintypes.HWND, ctypes.POINTER(ctypes.wintypes.RECT))
+    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return
+    create_region = gdi32.CreateRoundRectRgn
+    create_region.argtypes = (ctypes.c_int,) * 6
+    create_region.restype = ctypes.wintypes.HANDLE
+    region = create_region(0, 0, rect.right - rect.left + 1, rect.bottom - rect.top + 1,
+                           corner_diameter, corner_diameter)
+    if not region:
+        return
+    user32.SetWindowRgn.argtypes = (ctypes.wintypes.HWND, ctypes.wintypes.HANDLE, ctypes.wintypes.BOOL)
+    if not user32.SetWindowRgn(hwnd, region, True):
+        gdi32.DeleteObject.argtypes = (ctypes.wintypes.HANDLE,)
         gdi32.DeleteObject(region)
+
+
+def begin_bar_drag():
+    from System import Action
+
+    window = bar.native
+
+    def move():
+        user32 = ctypes.windll.user32
+        if not user32.GetAsyncKeyState(0x01) & 0x8000:
+            return
+        cursor = ctypes.wintypes.POINT()
+        if not user32.GetCursorPos(ctypes.byref(cursor)):
+            return
+        user32.ReleaseCapture()
+        send = user32.SendMessageW
+        send.argtypes = (ctypes.wintypes.HWND, ctypes.wintypes.UINT, ctypes.wintypes.WPARAM, ctypes.wintypes.LPARAM)
+        send.restype = ctypes.c_ssize_t
+        position = (cursor.x & 0xffff) | ((cursor.y & 0xffff) << 16)
+        send(window.Handle.ToInt64(), 0x00A1, 2, position)
+
+    window.BeginInvoke(Action(move))
 
 
 def show_bar():
     global bar_visible, bar_positioned
     bar_visible = True
-    bar.show()
     set_bar_bounds(not bar_positioned)
+    bar.show()
     bar_positioned = True
     bar.evaluate_js("var e=document.querySelector('textarea,input');if(e)e.focus()")
     bar_visible = True
@@ -135,6 +181,10 @@ def open_page(view):
 
 
 class Api:
+    def drag_bar(self):
+        if bar is not None and bar_visible:
+            begin_bar_drag()
+
     def resize(self, height):
         global bar_height
         bar_height = max(BAR_MIN_HEIGHT, min(int(height), BAR_MAX_HEIGHT))
@@ -252,7 +302,8 @@ def main():
         height=bar_height,
         min_size=(BAR_WIDTH, BAR_MIN_HEIGHT),
         frameless=True,
-        transparent=True,
+        background_color="#1d2026" if settings.get("theme") != "light" else "#edf0eb",
+        shadow=False,
         on_top=True,
         easy_drag=False,
         resizable=False,

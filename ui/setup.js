@@ -1,6 +1,7 @@
 const Setup = (() => {
-  const STEPS = ['ai', 'model', 'browser', 'mode', 'prefs', 'done'];
-  const SETTINGS_STEPS = ['model', 'browser', 'mode', 'prefs'];
+  const STEPS = IN_PANEL ? ['ai', 'model', 'prefs', 'done'] : ['ai', 'model', 'browser', 'mode', 'prefs', 'done'];
+  const SETTINGS_STEPS = IN_PANEL ? ['model', 'prefs'] : ['model', 'browser', 'mode', 'prefs'];
+  const themeChannel = new BroadcastChannel('browser-agent-theme');
   const KIND_LABELS = { cloud: 'Cloud', local: 'On this PC', custom: 'Custom server' };
   let mode, onDone, providers = [], browsers = [], browser = null, way = null, step = 0;
   let tested = false, connDirty = false, saving = false, browsersLoaded = false;
@@ -14,7 +15,10 @@ const Setup = (() => {
   const modelName = () => ($('#model').value === MANUAL_MODEL ? $('#manual-model').value : $('#model').value).trim();
   const conn = () => ({ provider: $('#provider').value, model: modelName(), base_url: baseUrl() });
   const put = async body => settings = await api('/api/settings', { method: 'PUT', body });
-  const prefsBody = () => ({ shortcut: $('#shortcut').dataset.shortcut || 'ctrl+shift+space' });
+  const prefsBody = () => ({
+    theme: $('#light-mode').checked ? 'light' : 'dark',
+    ...(!IN_PANEL ? { shortcut: $('#shortcut').dataset.shortcut || 'ctrl+shift+space' } : {}),
+  });
   const profilesOf = b => ['chrome', 'brave', 'edge'].includes(b?.id) ? b.profiles || [] : [];
 
   function status(sel, text = '', cls = '') {
@@ -213,8 +217,11 @@ const Setup = (() => {
     browser = b;
     [...$('#browsers').children].forEach((el, i) => el.classList.toggle('selected', browsers[i] === b));
     const profiles = profilesOf(b);
+    const preferredProfile = b?.id === settings.browser_id && profiles.some(p => p.id === settings.profile)
+      ? settings.profile
+      : '';
     $('#profile-row').hidden = !profiles.length;
-    fill($('#profile'), [['', 'Fresh session'], ...profiles.map(p => [p.id, p.name])], [b?.id === settings.browser_id ? settings.profile || '' : '']);
+    fill($('#profile'), [['', 'Fresh session'], ...profiles.map(p => [p.id, p.name])], [preferredProfile]);
     updateBrowserNote();
     updateButtons();
   }
@@ -249,7 +256,10 @@ const Setup = (() => {
     model: async () => { await saveKey(); await put(conn()); },
     browser: () => put(browserBody()),
     mode: () => put({ headless: $('#headless').checked }),
-    prefs: () => put(prefsBody()),
+    prefs: async () => {
+      await put(prefsBody());
+      themeChannel.postMessage(prefsBody().theme);
+    },
   };
 
   function selectWay(k) {
@@ -264,7 +274,10 @@ const Setup = (() => {
     step = i;
     const s = STEPS[i];
     document.querySelectorAll('#setup .step').forEach(el => el.hidden = el.dataset.step !== s);
-    $('#pips').querySelectorAll('i').forEach((pip, j) => pip.classList.toggle('on', j <= i));
+    $('#pips').querySelectorAll('i').forEach((pip, j) => {
+      pip.hidden = j >= STEPS.length;
+      pip.classList.toggle('on', j <= i);
+    });
     $('#back').hidden = s === 'ai' || s === 'done';
     $('#next').textContent = s === 'done' ? 'Start' : 'Continue';
     status('#foot-status');
@@ -300,13 +313,13 @@ const Setup = (() => {
       await saveKey();
       await put({
         ...conn(),
-        ...browserBody(),
-        headless: $('#headless').checked,
+        ...(!IN_PANEL ? { ...browserBody(), headless: $('#headless').checked } : {}),
         ...prefsBody(),
       });
       connDirty = false;
     });
     if (!saved) return;
+    themeChannel.postMessage(prefsBody().theme);
     if (IN_PANEL) return void (location.search = '?view=panel');
     status('#foot-status', 'Saved', 'ok');
   }
@@ -352,6 +365,9 @@ const Setup = (() => {
   function bind() {
     document.querySelectorAll('.way').forEach(b => b.onclick = () => { selectWay(b.dataset.kind); show(1); });
     $('#shortcut').onkeydown = captureShortcut;
+    $('#light-mode').onchange = () => {
+      document.documentElement.dataset.theme = $('#light-mode').checked ? 'light' : 'dark';
+    };
     $('#provider').onchange = onProviderChange;
     $('#base-url').oninput = () => { connChanged(); clearTimeout(debounce); debounce = setTimeout(loadModels, 400); };
     $('#key').oninput = $('#manual-model').oninput = connChanged;
@@ -389,8 +405,14 @@ const Setup = (() => {
       return status('#foot-status', e.message, 'err');
     }
     $('#headless').checked = !!settings.headless;
+    $('#light-mode').checked = settings.theme === 'light';
+    document.documentElement.dataset.theme = settings.theme === 'light' ? 'light' : 'dark';
     displayShortcut(settings.shortcut || 'ctrl+shift+space');
     $('#shortcut').closest('label').hidden = IN_PANEL;
+    if (IN_PANEL) {
+      $('[data-step="prefs"] h1').textContent = 'Appearance';
+      $('[data-step="done"] .sub').textContent = 'Start a chat from this side panel.';
+    }
     if (mode !== 'settings') {
       const current = providers.find(p => p.id === settings.provider);
       if (current) selectWay(kind(current));
@@ -398,13 +420,13 @@ const Setup = (() => {
     }
     document.querySelectorAll('#setup .step').forEach(el => el.hidden = !SETTINGS_STEPS.includes(el.dataset.step));
     $('#pips').hidden = $('#next').hidden = true;
-    $('#back').hidden = !IN_PANEL;
+    $('#back').hidden = !IN_PANEL || EMBEDDED;
     $('#back').onclick = () => { location.search = '?view=panel'; };
     $('#save').hidden = false;
     fillProviders();
     connDirty = false;
     updateButtons();
-    loadBrowsers(false);
+    if (!IN_PANEL) loadBrowsers(false);
   }
 
   return { start };
