@@ -339,4 +339,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if getattr(sys, "frozen", False) and len(sys.argv) > 1:
+        from desktop.frozen_workers import run_worker
+
+        run_worker()
     main()
