@@ -2,6 +2,8 @@
 
 Browser Agent is a Windows desktop app and Chromium side panel extension. Use the floating bar to start a browser task from anywhere, or use the extension to work with the tab you already have open.
 
+[Watch the desktop and extension demos →](DEMOS.md)
+
 ## Use the portable Windows app
 
 Download `BrowserAgent.exe` from [GitHub Releases](https://github.com/utkarshgupta04092003/browser-agent/releases) and double-click it. The executable includes Python and the app's Python dependencies. You'll need Microsoft Edge WebView2 for the app window and an installed Chromium browser for browser tasks.
